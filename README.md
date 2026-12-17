@@ -69,7 +69,7 @@ package.json          的 dsh 字段：bundle.patch + client.platform = "web"
 
 | 主题 | 要点 |
 |---|---|
-| 会话日志 | `~/.dsh/sessions/<工作区编码>/session-<id>/session.vN.jsonl.zstd`。当前是 **v4**，append-only，**每次 flush 追加一个独立 zstd 帧**——必须按帧解压（Node 一次性解压只返回第一帧，会静默丢掉 99% 数据）。`zlib.zstdDecompressSync` 需要 **Node ≥ 22.15** |
+| 会话日志 | `~/.dsh/sessions/<工作区编码>/session-<id>/session.vN.jsonl.zstd`。当前是 **v4**，append-only，**每次 flush 追加一个独立 zstd 帧**。**不要假设 Node 只解第一帧**：旧 Node 会停在第一帧，DSH 当前的 Node 24 会一次解出全部拼接帧；按 magic 逐帧重复解压会在 Node 24 上把整份日志重复 N 倍（实测 144 KB 解成 27.7 MB），超大日志会直接打爆宿主。现用能力探测选择流式解压，并用增量 JSONL 解析器逐块消费，绝不把整份日志读成一个大字符串。`zlib.zstdDecompressSync` 需要 **Node ≥ 22.15** |
 | 路径解析 | `sessionsRoot()` 按 `DSH_HOME` → `USERPROFILE` → `HOME` 回退。**Windows 不设 `HOME`**，且 `??` 对空字符串不回退，所以别写 `${process.env.HOME ?? ""}` |
 | 样式去重 | CSS 按 `data-plugin-css` 的 tagId 去重。**改 tagId 要同步改**，否则与其它版本共存时你的样式会被判定"已注入"而静默跳过 |
 | 样式类名 | 全部走 `dshbw_` 前缀（沿用上游）。颜色/圆角优先用 `--dsw-*` 设计 token，自动跟随明暗主题 |
@@ -122,10 +122,11 @@ npm publish --access public                         # scoped 包必须带 --acce
 
 - **同一版本号不能重复发布**，每次改动都要 bump
 - 发版后建议 `git tag v<version> && git push --tags`
-- ⚠️ **DSH 有 peer 兼容闸门**：启动时比对 `peerDependencies` 里 `@deepseek-ai/dsh` 的范围
-  （**预发布版本参与匹配**）。不匹配且未豁免的 bundle 会被**静默跳过**（只记进 `skippedBundles`，不报错）。
-  改这个范围时要确认覆盖目标 DSH 版本，否则用户升级 DSH 后插件会凭空消失。
-  DSH 0.2.0 起还新增了这道闸门（上游 0.6.1 就是为此把范围从 `<0.2.0` 放宽到 `<0.3.0`）。
+- ⚠️ **DSH 有版本兼容闸门**：启动时优先读 `engines.dsh`，没有时才比对 `peerDependencies`
+  里 `@deepseek-ai/dsh` 的范围（**预发布版本参与匹配**）。不匹配且未豁免的 bundle 会被
+  **静默跳过**（只记进 `skippedBundles`，不报错）。当前声明为
+  `>=0.1.2-rc.1 <0.4.0`，覆盖 0.2.x 与 0.3.x（含 `0.3.0-rc.2`）；升级 DSH 前先确认
+  这个范围，否则用户升级 DSH 后插件会凭空消失。
 
 ## 已知限制
 

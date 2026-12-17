@@ -5,6 +5,47 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.4] - 2026-12-17
+
+### 修复
+
+- **DSH 崩溃 / 余额查询失败的根因：会话日志被重复解压**。DSH 自带的 Node 已升级到 24，
+  `zlib.zstdDecompressSync()` 现在会一次解出所有拼接的 zstd 帧；而旧实现假设它只解第一帧，
+  又按 magic 逐帧重复调用，实测一个 144 KB 的日志被解压成 27.7 MB（约 64.8 倍）。遇到
+  1 MB 以上、解压后超过 Node 字符串上限的日志时，`toString()` 抛出
+  `Cannot create a string longer than 0x1fffffe8 characters`，路由的 Promise 无人捕获，
+  直接把 DSH 宿主进程带崩；卡片上的余额请求也因此失败。现改为按 Node 能力探测的流式/
+  单次解压，并用增量 JSONL 解析器逐块消费，只解析成本相关的 6 类事件，不再把整份日志
+  读成一个大字符串；同时改为串行解析今日日志，避免多个超大日志同时展开抬高内存峰值。
+- **`account_balance` 工具不符合 DSH 0.3 的 `ToolDefinition` 契约**。当前契约要求每个工具
+  声明 `output`（`schema` + `render`），且 `execute()` 只返回规范 JSON 值；旧实现没有
+  `output` 且返回 `{ result: string }`，模型调用时会报错/崩溃。现补上字符串输出契约并
+  返回纯字符串，同时对异常做兜底，不再向工具调用方抛出。
+- **客户端读不到“当前会话”**。DSH 的 `SessionListState` 已没有全局 `current` 字段，旧代码
+  `useSessions((s) => s.current)` 恒为 `undefined`，导致“最近提问 / 今日·本会话 / 本工作区”
+  退回最近活跃会话。现按 DSH 自己的规则从 `retainedBy.mainView` 找到正在查看的会话，
+  并把 subagent/side 会话归到其顶层祖先。
+- **路由错误兜底**。所有 `/api/account-balance/*` 处理器外层增加 try/catch，意外异常返回
+  JSON 500 并记日志，不再变成未处理的 Promise rejection；响应统一加
+  `cache-control: no-store`，避免余额/费用被浏览器缓存成旧值。
+- **客户端今日费用请求缺少网络错误处理**。`/today-cost` 的 `fetch` 一旦因宿主重启/
+  网络失败而 reject，`refresh()` 的 `Promise.all` 会整体 reject，卡片只能一直转圈或
+  抛出未处理异常。现与 `/balance`、`/active-cost` 一样捕获异常并在卡片内显示错误。
+- **余额字符串解析漏掉官方合法格式**。账号服务返回的钱包余额是 Platform 的大数字符串，
+  可能长这样：`0E-16`、`5.0000000000000000`、`.5`、`5.`。旧 `centsOf()` 只接受
+  `\d+(\.\d+)?`，这些值会被当成无效钱包跳过；如果所有钱包都命中，插件就判定“无余额”
+  并退回 API Key 路径，用户看到的就是查不到余额。现按可选符号/整数/小数/指数的十进制
+  语法精确解析，仍按官方页面规则截断到分。
+
+### 兼容性
+
+- DSH 范围由 `<0.3.0` 放宽到 `<0.4.0`，并新增 `engines.dsh`，覆盖 0.2.x 与 0.3.x
+  （含 0.3.0-rc.2）；否则 0.3.0 正式版发布时会被兼容闸门静默跳过。
+- `react` peer 更新为 `^18.2.0 || ^19.3.1` 并补齐 `react-dom`，兼容 DSH 0.3 的 React 19。
+- 传给账号服务的 `AccountClientMetadata.version` 改为插件版本号 `0.1.4`（原来是
+  `"account-balance"`，不是合法版本号）。
+- `usage` 为 `null`/非对象时不再生成样本，避免 `sampleTokens()` 抛错。
+
 ## [0.1.3] - 2026-10-09
 
 ### 修复

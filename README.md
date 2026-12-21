@@ -125,7 +125,7 @@ npm publish --access public                         # scoped 包必须带 --acce
 - ⚠️ **DSH 有版本兼容闸门**：启动时优先读 `engines.dsh`，没有时才比对 `peerDependencies`
   里 `@deepseek-ai/dsh` 的范围（**预发布版本参与匹配**）。不匹配且未豁免的 bundle 会被
   **静默跳过**（只记进 `skippedBundles`，不报错）。当前声明为
-  `>=0.1.2-rc.1 <0.4.0`，覆盖 0.2.x 与 0.3.x（含 `0.3.0-rc.2`）；升级 DSH 前先确认
+  `>=0.1.2-rc.1 <0.4.0`，覆盖 0.2.x 与 0.3.x（0.1.5 已核对 `0.3.0-rc.4`）；升级 DSH 前先确认
   这个范围，否则用户升级 DSH 后插件会凭空消失。
 
 ## 已知限制

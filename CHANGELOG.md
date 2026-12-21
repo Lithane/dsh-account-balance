@@ -5,6 +5,31 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.5] - 2026-12-21
+
+### 兼容性
+
+- **核对 DSH 0.3.0-rc.4：未发现新的破坏性变更，无需改代码。**
+  - 兼容闸门：`engines.dsh` 仍为 `>=0.1.2-rc.1 <0.4.0`；DSH 以
+    `semver.satisfies(..., { includePrerelease: true })` 匹配，`0.3.0-rc.4` 在范围内，
+    不需要版本豁免。
+  - 宿主接口：`webServer.register` 的 `WebRoute`（`kind` / `path` / `handler`）、
+    `tools.register` 的 `ToolDefinition`（含 `output.schema` + `output.render`，
+    `execute()` 返回 JSON 字符串）、`deepseekAccount.getBalance()` 的
+    `AccountDetails["balance"]`（`status: "ready"` 时的 `value` / `bonusWallets`）、
+    `credentials.resolve()` 与 `launchEnvironment.get()` 均与实现一致。
+  - 客户端接口：`sidebar.footer.action` 仍向组件提供 `wide`、`t`（由注册项的
+    `locale` 命名空间注入）与 `useSessions`；`SessionListState.byId[*]` 仍有
+    `retainedBy.mainView`、`origin`、`parentId`；`@deepseek-ai/dsh-client-ui-primitives`
+    仍导出所用的 `Tooltip` 与 `IconRefreshOutlineRegular`（另有本地 SVG 兜底）。
+  - 会话日志：当前仍写 `session.v4.jsonl.zstd`；`session` 头的 `cwd`、
+    `request/header.data.header.config.model`、`assistant/message.data.usage`
+    （`inputTokens` / `outputTokens` / `cacheReadTokens`，其中 `inputTokens` 仍只计未缓存输入）
+    以及 `web/deepseek-search-llm-request.data.body.model` 未变。
+  - DSH 0.3.0-rc.3 / rc.4 的发布说明只涉及 CUA 与 Bash 工具参数兼容性，未涉及本插件
+    使用的接口。
+- `AccountClientMetadata.version` 同步为插件版本号 `0.1.5`。
+
 ## [0.1.4] - 2026-12-17
 
 ### 修复
